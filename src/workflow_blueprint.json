@@ -1,0 +1,24 @@
+{
+  "name": "Inbox Triage & Lead Qualification (Open-Source Activepieces / Webhook Blueprint)",
+  "license": "MIT",
+  "trigger": {
+    "type": "webhook",
+    "method": "POST",
+    "path": "/webhook/triage"
+  },
+  "steps": [
+    {
+      "id": "classify_structured",
+      "type": "http_request",
+      "url": "${APP_URL}/webhook/triage",
+      "schema": ["category", "urgency", "lead_score", "confidence", "route"]
+    },
+    {
+      "id": "confidence_branch",
+      "type": "router",
+      "condition": "confidence >= 0.75 && route == 'auto_dispatch'",
+      "true_branch": "dispatch_slack_and_crm",
+      "false_branch": "route_to_human_review_queue"
+    }
+  ]
+}
