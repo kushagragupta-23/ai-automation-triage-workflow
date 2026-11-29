@@ -18,6 +18,17 @@ def test_triage_fallback_and_roi(tmp_path: Path) -> None:
     )
     assert lead.category == "enterprise_lead"
     assert lead.route == "auto_dispatch"
+    assert lead.sla_minutes == 15
+    # Duplicate webhook delivery must be idempotent
+    engine.process(
+        InboundMessage(
+            message_id="m1",
+            sender="cto@acme.io",
+            subject="Enterprise annual contract RFP",
+            body="Looking to buy seats for 200 engineers",
+        )
+    )
+    assert len(engine.list_runs()) == 1
 
     ambig = engine.process(
         InboundMessage(

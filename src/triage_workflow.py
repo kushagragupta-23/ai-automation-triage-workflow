@@ -27,6 +27,7 @@ class TriageResult(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     route: Literal["auto_dispatch", "human_fallback"]
     target_channel: str
+    sla_minutes: int = 120
     suggested_reply: str
     resolved: bool = False
     resolution_note: Optional[str] = None
@@ -101,6 +102,7 @@ class TriageWorkflowEngine:
         if route == "human_fallback":
             channel = "#human-triage-fallback"
 
+        sla_map = {"high": 15, "medium": 120, "low": 1440}
         return TriageResult(
             message_id=msg.message_id,
             category=category,
@@ -109,10 +111,15 @@ class TriageWorkflowEngine:
             confidence=confidence,
             route=route,
             target_channel=channel,
+            sla_minutes=sla_map[urgency],
             suggested_reply=reply,
         )
 
     def process(self, msg: InboundMessage) -> TriageResult:
+        # Idempotent webhook handling: avoid duplicate dispatches or inflated ROI
+        for existing in self._memory_runs:
+            if existing.message_id == msg.message_id:
+                return existing
         result = self._classify_payload(msg)
         self._memory_runs.append(result)
         if self.db_path is not None:
