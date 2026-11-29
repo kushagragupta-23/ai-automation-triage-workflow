@@ -28,6 +28,8 @@ class TriageResult(BaseModel):
     route: Literal["auto_dispatch", "human_fallback"]
     target_channel: str
     suggested_reply: str
+    resolved: bool = False
+    resolution_note: Optional[str] = None
 
 
 class TriageWorkflowEngine:
@@ -133,6 +135,19 @@ class TriageWorkflowEngine:
                 )
         return result
 
+    def list_runs(self, only_fallback: bool = False) -> list[TriageResult]:
+        if only_fallback:
+            return [r for r in self._memory_runs if r.route == "human_fallback" and not r.resolved]
+        return list(self._memory_runs)
+
+    def resolve_fallback(self, message_id: str, note: str = "Reviewed by operator") -> TriageResult:
+        for idx, run in enumerate(self._memory_runs):
+            if run.message_id == message_id:
+                updated = run.model_copy(update={"resolved": True, "resolution_note": note})
+                self._memory_runs[idx] = updated
+                return updated
+        raise KeyError(f"Unknown message_id: {message_id}")
+
     def compute_pilot_roi(self, manual_minutes_per_msg: float = 4.5, fallback_review_minutes: float = 2.0) -> dict[str, float]:
         """Compute measurable hours saved from automated triage vs manual review."""
         total = len(self._memory_runs)
@@ -198,6 +213,23 @@ def create_automation_app() -> FastAPI:
         bp_path = Path(__file__).resolve().parent / "workflow_blueprint.json"
         return json.loads(bp_path.read_text(encoding="utf-8"))
 
+    @app.get("/runs", response_model=list[TriageResult])
+    def list_runs() -> list[TriageResult]:
+        return engine.list_runs()
+
+    @app.get("/fallback-queue", response_model=list[TriageResult])
+    def fallback_queue() -> list[TriageResult]:
+        return engine.list_runs(only_fallback=True)
+
+    @app.post("/fallback-queue/{message_id}/resolve", response_model=TriageResult)
+    def resolve_fallback(message_id: str, note: str = "Resolved by human reviewer") -> TriageResult:
+        from fastapi import HTTPException
+
+        try:
+            return engine.resolve_fallback(message_id, note=note)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
     @app.get("/", response_class=HTMLResponse)
     def ui() -> HTMLResponse:
         return HTMLResponse(
@@ -208,13 +240,18 @@ def create_automation_app() -> FastAPI:
 <main style="max-width:860px;margin:auto;">
   <h1 style="margin:0 0 6px;">AI Automation Triage Workflow &amp; ROI Tracker</h1>
   <p style="color:#94a3b8;margin-top:0;">Structured classification + confidence-threshold fallback (&lt;0.75) + weekly hours saved.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+    <input id="subj" value="Enterprise annual contract RFP" style="flex:1;min-width:220px;padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+    <input id="body" value="Looking to buy seats for 200 engineers" style="flex:1;min-width:260px;padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+    <button onclick="sendMsg(subj.value, body.value)" style="padding:9px 14px;border-radius:8px;border:none;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer;">Run Triage</button>
+  </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-    <button onclick="sendMsg('Enterprise annual contract RFP','Looking to buy seats for 200 engineers')" style="padding:8px 12px;border-radius:8px;border:none;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer;">Enterprise Lead</button>
+    <button onclick="sendMsg('Enterprise annual contract RFP','Looking to buy seats for 200 engineers')" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;cursor:pointer;">Enterprise Lead</button>
     <button onclick="sendMsg('Production 500 error','API timeout with traceback')" style="padding:8px 12px;border-radius:8px;border:none;background:#f59e0b;color:#451a03;font-weight:700;cursor:pointer;">Prod Bug</button>
     <button onclick="sendMsg('Quick question','Checking in about next quarter')" style="padding:8px 12px;border-radius:8px;border:none;background:#a855f7;color:#fff;font-weight:700;cursor:pointer;">Ambiguous Fallback</button>
     <button onclick="runPilot()" style="padding:8px 12px;border-radius:8px;border:none;background:#22c55e;color:#052e16;font-weight:700;cursor:pointer;">Simulate 60-Msg Weekly Pilot</button>
   </div>
-  <pre id="out" style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid #1e293b;overflow:auto;font-size:13px;">Click a button above...</pre>
+  <pre id="out" style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid #1e293b;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;">Click a button above...</pre>
 </main>
 <script>
 async function sendMsg(subj, body){

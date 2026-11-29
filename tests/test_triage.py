@@ -44,3 +44,10 @@ def test_webhook_api() -> None:
     r = client.post("/webhook/triage", json={"message_id": "1", "sender": "a@b.com", "subject": "500 error", "body": "timeout"})
     assert r.status_code == 200
     assert r.json()["category"] == "technical_bug"
+    f = client.post("/webhook/triage", json={"message_id": "fb-1", "sender": "x@y.com", "subject": "Hello", "body": "Checking in"})
+    assert f.json()["route"] == "human_fallback"
+    assert len(client.get("/fallback-queue").json()) == 1
+    res = client.post("/fallback-queue/fb-1/resolve?note=Assigned%20to%20AE")
+    assert res.status_code == 200
+    assert res.json()["resolved"] is True
+    assert len(client.get("/fallback-queue").json()) == 0
