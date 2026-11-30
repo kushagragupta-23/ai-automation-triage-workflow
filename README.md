@@ -28,7 +28,7 @@ pinned: false
 ### 🟢 [**▶ Try the Live Demo on Hugging Face Spaces**](https://huggingface.co/spaces/kushagragupta1998/ai-automation-triage-workflow)
 > Paste any support email or lead message — get instant severity, team routing, SLA, and confidence score.
 
-![Overview Banner](assets/overview-banner.png)
+![Updated UI console](assets/ui-console.png)
 
 </div>
 
@@ -171,7 +171,7 @@ ai-automation-triage-workflow/
 
 | Triage & Automation UI | Live Lead Classification |
 |---|---|
-| ![UI](assets/ss-home.png) | ![Classification](assets/ss-demo-run.png) |
+| ![UI](assets/ui-console.png) | ![Classification](assets/ss-demo-run.png) |
 | **60-Msg Pilot (4.1 hrs/wk saved)** | **OpenAPI Docs** |
 | ![Pilot ROI](assets/ss-benchmark.png) | ![Swagger](assets/ss-swagger-api.png) |
 
