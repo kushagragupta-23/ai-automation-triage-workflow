@@ -106,4 +106,5 @@ $('triage-btn').addEventListener('click', triage); $('pilot-btn').addEventListen
         ],
         accent="#22c55e",
         accent_2="#38bdf8",
+        theme="triage",
     )
