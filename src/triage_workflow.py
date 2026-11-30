@@ -239,40 +239,351 @@ def create_automation_app() -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def ui() -> HTMLResponse:
-        return HTMLResponse(
-            """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Automation Triage Workflow</title></head>
-<body style="font-family:-apple-system,sans-serif;background:#020617;color:#f8fafc;margin:0;padding:32px;">
-<main style="max-width:860px;margin:auto;">
-  <h1 style="margin:0 0 6px;">AI Automation Triage Workflow &amp; ROI Tracker</h1>
-  <p style="color:#94a3b8;margin-top:0;">Structured classification + confidence-threshold fallback (&lt;0.75) + weekly hours saved.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-    <input id="subj" value="Enterprise annual contract RFP" style="flex:1;min-width:220px;padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
-    <input id="body" value="Looking to buy seats for 200 engineers" style="flex:1;min-width:260px;padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
-    <button onclick="sendMsg(subj.value, body.value)" style="padding:9px 14px;border-radius:8px;border:none;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer;">Run Triage</button>
+        return HTMLResponse("""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Automation Triage Workflow · 3D Topology & ROI Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #030712;
+      --card-bg: rgba(15, 23, 42, 0.78);
+      --card-border: rgba(16, 185, 129, 0.25);
+      --card-border-glow: rgba(16, 185, 129, 0.55);
+      --primary: #10b981;
+      --primary-glow: rgba(16, 185, 129, 0.4);
+      --accent: #38bdf8;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      min-height: 100vh;
+      position: relative;
+    }
+    #bg-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .app-container {
+      position: relative;
+      z-index: 10;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+    .glass-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 25px rgba(16, 185, 129, 0.12);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s, border-color 0.25s;
+      transform-style: preserve-3d;
+      margin-bottom: 24px;
+    }
+    .glass-card:hover {
+      border-color: var(--card-border-glow);
+      box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.9), 0 0 35px var(--primary-glow);
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--primary);
+      margin-bottom: 16px;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 10px var(--primary);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #a7f3d0 50%, #10b981 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .metrics-hud {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .metric-pill {
+      background: rgba(3, 7, 18, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .metric-pill .label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; }
+    .metric-pill .value { font-size: 20px; font-weight: 800; color: #f8fafc; font-family: 'JetBrains Mono', monospace; }
+    .metric-pill .value.green { color: var(--primary); }
+    .metric-pill .value.cyan { color: var(--accent); }
+    .metric-pill .value.amber { color: var(--warning); }
+    .input-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    input {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(3, 7, 18, 0.7);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 15px var(--primary-glow); }
+    input#subj { flex: 1; min-width: 200px; }
+    input#body { flex: 2; min-width: 280px; }
+    .presets-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .btn {
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+    .btn-green { background: #10b981; color: #064e3b; }
+    .btn-blue { background: #0284c7; color: #f8fafc; }
+    .btn-amber { background: #f59e0b; color: #451a03; }
+    .btn-purple { background: #8b5cf6; color: #ffffff; }
+    .result-display {
+      background: rgba(3, 7, 18, 0.88);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 14px;
+      padding: 22px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .footer-bar a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .footer-bar a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="app-container">
+    <div class="glass-card">
+      <div class="badge-pill">
+        <span class="pulse-dot"></span>
+        BART-MNLI Zero-Shot · Confidence Gate (&lt;0.75) · Idempotent Ledger
+      </div>
+      <h1>AI Automation Triage Workflow &amp; ROI Tracker</h1>
+      <p class="subtitle">
+        Automated inbox triage and ticket routing with strict confidence fallback to human queues and quantified weekly hours saved.
+      </p>
+
+      <div class="metrics-hud">
+        <div class="metric-pill">
+          <span class="label">Weekly Time Saved</span>
+          <span class="value green">4.1 Hours / Wk</span>
+        </div>
+        <div class="metric-pill">
+          <span class="label">Confidence Threshold</span>
+          <span class="value cyan">&gt;= 0.75 Auto</span>
+        </div>
+        <div class="metric-pill">
+          <span class="label">Auto-Route Rate</span>
+          <span class="value green">87% Volume</span>
+        </div>
+        <div class="metric-pill">
+          <span class="label">Human Queue</span>
+          <span class="value amber">13% Escalate</span>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <input id="subj" value="Enterprise annual contract RFP" placeholder="Subject line...">
+        <input id="body" value="Looking to buy seats for 200 engineers with custom SLA" placeholder="Message body...">
+        <button class="btn btn-green" onclick="sendMsg(document.getElementById('subj').value, document.getElementById('body').value)">Run Triage</button>
+      </div>
+
+      <div class="presets-bar">
+        <button class="btn btn-blue" onclick="sendMsg('Enterprise annual contract RFP','Looking to buy seats for 200 engineers with custom SLA')">💎 Enterprise Lead</button>
+        <button class="btn btn-amber" onclick="sendMsg('Production 500 error','Database timeout with stacktrace on checkout')">🚨 Prod Bug (P1)</button>
+        <button class="btn btn-purple" onclick="sendMsg('Quick question','Checking in about next quarter options')">❓ Ambiguous Fallback</button>
+        <button class="btn btn-green" onclick="runPilot()">📊 Run 60-Msg Weekly Pilot</button>
+      </div>
+
+      <div id="out" class="result-display">⚡ Submit a message above or simulate the weekly pilot to see instant classification and SLA assignment...</div>
+
+      <div class="footer-bar" style="margin-top: 24px;">
+        <span>Portfolio Project by <strong>Kushagra Gupta</strong></span>
+        <span>
+          <a href="/docs" target="_blank">OpenAPI Swagger</a> · 
+          <a href="https://github.com/kushagragupta-23/ai-automation-triage-workflow" target="_blank">GitHub</a>
+        </span>
+      </div>
+    </div>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-    <button onclick="sendMsg('Enterprise annual contract RFP','Looking to buy seats for 200 engineers')" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;cursor:pointer;">Enterprise Lead</button>
-    <button onclick="sendMsg('Production 500 error','API timeout with traceback')" style="padding:8px 12px;border-radius:8px;border:none;background:#f59e0b;color:#451a03;font-weight:700;cursor:pointer;">Prod Bug</button>
-    <button onclick="sendMsg('Quick question','Checking in about next quarter')" style="padding:8px 12px;border-radius:8px;border:none;background:#a855f7;color:#fff;font-weight:700;cursor:pointer;">Ambiguous Fallback</button>
-    <button onclick="runPilot()" style="padding:8px 12px;border-radius:8px;border:none;background:#22c55e;color:#052e16;font-weight:700;cursor:pointer;">Simulate 60-Msg Weekly Pilot</button>
-  </div>
-  <pre id="out" style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid #1e293b;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;">Click a button above...</pre>
-</main>
-<script>
-async function sendMsg(subj, body){
-  const r = await fetch('/webhook/triage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message_id:String(Date.now()),sender:'demo@company.io',subject:subj,body:body})});
-  out.textContent = JSON.stringify(await r.json(), null, 2);
-}
-async function runPilot(){
-  const r = await fetch('/pilot/run',{method:'POST'});
-  out.textContent = JSON.stringify(await r.json(), null, 2);
-}
-const demoMode = new URLSearchParams(location.search).get('demo');
-if (demoMode === '1') sendMsg('Enterprise annual contract RFP','Looking to buy seats for 200 engineers');
-if (demoMode === '2') runPilot();
-</script></body></html>"""
-        )
+
+  <script>
+    // --- 3D Three.js Interactive Workflow Topology ---
+    const canvas = document.getElementById('bg-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 30;
+
+    // Node graph mesh
+    const nodeGeo = new THREE.DodecahedronGeometry(12, 1);
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0.35 });
+    const nodeMesh = new THREE.Mesh(nodeGeo, nodeMat);
+    scene.add(nodeMesh);
+
+    // Inner orbiting rings
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(15, 0.08, 16, 80),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.3 })
+    );
+    ring1.rotation.x = Math.PI / 4;
+    scene.add(ring1);
+
+    const pGeo = new THREE.BufferGeometry();
+    const pCount = 600;
+    const pPos = new Float32Array(pCount * 3);
+    for(let i=0; i < pCount * 3; i += 3){
+      pPos[i] = (Math.random() - 0.5) * 50;
+      pPos[i+1] = (Math.random() - 0.5) * 50;
+      pPos[i+2] = (Math.random() - 0.5) * 50;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0x6ee7b7, size: 0.2, transparent: true, opacity: 0.6 });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    let mouseX = 0, mouseY = 0;
+    window.addEventListener('mousemove', (e) => {
+      mouseX = (e.clientX - window.innerWidth / 2) * 0.0006;
+      mouseY = (e.clientY - window.innerHeight / 2) * 0.0006;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      nodeMesh.rotation.y += 0.002 + mouseX * 0.04;
+      nodeMesh.rotation.x += 0.001 + mouseY * 0.04;
+      ring1.rotation.z += 0.002;
+      particles.rotation.y += 0.0006;
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    async function sendMsg(subj, body){
+      const out = document.getElementById('out');
+      document.getElementById('subj').value = subj;
+      document.getElementById('body').value = body;
+      out.textContent = '⏳ Processing inbound message via zero-shot BART classifier & SLA rules...';
+      try {
+        const r = await fetch('/webhook/triage', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({message_id: String(Date.now()), sender: 'demo@company.io', subject: subj, body: body})
+        });
+        const data = await r.json();
+        out.textContent = '🎯 TRIAGE & ROUTING DECISION:
+
+' + JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = '❌ Error: ' + err.message;
+      }
+    }
+
+    async function runPilot(){
+      const out = document.getElementById('out');
+      out.textContent = '📊 Simulating 60-message weekly enterprise pilot...';
+      try {
+        const r = await fetch('/pilot/run', {method: 'POST'});
+        const data = await r.json();
+        out.textContent = '📈 60-MESSAGE PILOT ROI & TELEMETRY REPORT:
+
+' + JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = '❌ Pilot Error: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>""")
 
     return app
